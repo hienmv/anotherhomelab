@@ -4,7 +4,7 @@
 |---|---|
 | **Authors** | Hien V. Mai (owner), Claude (draft) |
 | **Reviewers** | Hien V. Mai |
-| **Status** | **Draft, for review** (no code yet) |
+| **Status** | **Approved** 2026-11-29 (all of §9 as proposed). PR 2 (app): #49; PR 3 (k6): next |
 | **Created / updated** | 2026-11-29 / 2026-11-29 |
 | **Roadmap** | T1 (new: testing under load) |
 | **Related** | [D1 read routing](2026-11-25-read-routing.md) (the first change to measure), [A1 replica](2026-11-22-postgres-replica.md), [U1 brief outages](2026-11-24-graceful-db-outage.md), [SLOs](../learn/11-slo.md) |
@@ -105,8 +105,10 @@ system, with the same tables, indexes, gate and worker. The flag keeps the two p
 
 The worker already has Postgres and Redis, so it does the cleanup. Every 15 min:
 1. `delete from orders where user_id in (synthetic users) and created_at < now() - interval '1 hour'` (batches of 5,000, so locks stay short)
-2. reset the synthetic concerts' `available` to `total_tickets − (tickets held by the remaining synthetic orders)`
+2. reset the synthetic concerts' `available` to `total_tickets − confirmed tickets`, **after** locking their rows (the lock the worker takes to confirm), so a confirmation committing meanwhile is counted; a single `UPDATE` with a sub-select would sum from its start snapshot and could miss it
 3. `DEL inventory:<synthetic concert>` and `hold:<synthetic user>:<synthetic concert>`; the gate reloads them from Postgres on next use (existing `SET NX` path)
+
+Two workers run: a Postgres advisory lock makes one of them do the cleanup per interval.
 
 Effect: each synthetic user can buy again (per-user limit) after an hour, and tables and keys stay
 bounded. Steady state at the baseline rate: a few thousand rows.
@@ -148,7 +150,7 @@ Results the owner reads:
 
 - k6 sends its metrics to VictoriaMetrics by Prometheus remote write (k6 built-in output; VictoriaMetrics accepts remote write).
 - Grafana's official k6 dashboard, provisioned like the others.
-- The api's own metrics get a `synthetic` label where it matters (`ticketlite_order_requests_total{synthetic}`), so business dashboards can show real users only.
+- The api's and the worker's business metrics get a `synthetic` label (`ticketlite_order_requests_total`, `ticketlite_orders_processed_total`, `ticketlite_tickets_sold_total`). The TicketLite dashboard's business panels show `synthetic="false"` only; processing time stays combined (system performance is what a load test should show). *(Extended during PR 2: tickets sold would otherwise count load-test purchases.)*
 - The SLO needs no change: synthetic traffic doesn't pass Traefik (4.3).
 
 ### 4.6 Configuration
@@ -222,9 +224,9 @@ No personal data: synthetic names only.
 | e2e (compose) | `smoke` against a local stack; a real user's view unchanged; retention run → counts back down |
 | in cluster | `smoke`, then `baseline` by hand while watching the SLO (must not move) and real pages |
 
-## 9. Open questions (for the reviewer)
+## 9. Open questions (answered 2026-11-29: all as proposed)
 
-| # | Question | Proposal |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | How "huge"? | baseline 10 VUs hourly; stress ramps to 100 VUs to *find* the limit, then we know the number |
 | Q2 | Retention window | 1 h (per-user limit resets, tables stay small). Longer = more realistic table sizes, more data in backups |
