@@ -27,6 +27,7 @@ private fun start() {
             db.migrate() // Flyway takes a DB lock, so parallel api replicas are safe
             val repo = Repo(db)
             repo.seedUsers()
+            seedSyntheticUsers(db, cfg.loadtestUsers, cfg.loadtestPassword) // load test (0 = none)
             runApi(cfg, repo, gate)
         }
         "worker" -> runWorker(cfg, db, gate)

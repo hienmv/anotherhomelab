@@ -3,10 +3,22 @@ package ticketlite
 import at.favre.lib.crypto.bcrypt.BCrypt
 import java.sql.ResultSet
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class UserRow(val id: Long, val username: String, val displayName: String, val passwordHash: String)
 
+/**
+ * Synthetic (load-test) users and concerts live in the same tables, flagged `synthetic`
+ * (docs/design/2026-11-29-load-testing.md): a real user never sees a synthetic concert and the
+ * reverse, so the two populations never mix.
+ */
 class Repo(private val db: Db) {
+    /** userId -> synthetic; a user's flag never changes, so it is cached (one query per user). */
+    private val syntheticUsers = ConcurrentHashMap<Long, Boolean>()
+
+    fun isSynthetic(userId: Long): Boolean = syntheticUsers.computeIfAbsent(userId) {
+        db.read { c -> c.queryOne("select synthetic from users where id = ?", userId) { it.getBoolean(1) } ?: false }
+    }
 
     fun findUser(username: String): UserRow? = db.read { c ->
         c.queryOne("select id, username, display_name, password_hash from users where username = ?", username) {
@@ -14,12 +26,14 @@ class Repo(private val db: Db) {
         }
     }
 
-    fun concerts(): List<ConcertDto> = db.read { c ->
-        c.queryList("$CONCERT_SELECT order by hot desc, starts_at", map = ::toConcert)
+    /** Real concerts for real users (and anonymous visitors), synthetic ones for synthetic users. */
+    fun concerts(synthetic: Boolean = false): List<ConcertDto> = db.read { c ->
+        c.queryList("$CONCERT_SELECT where synthetic = ? order by hot desc, starts_at", synthetic, map = ::toConcert)
     }
 
-    fun concert(id: Long): ConcertDto? = db.read { c ->
-        c.queryOne("$CONCERT_SELECT where id = ?", id, map = ::toConcert)
+    /** null also when the concert belongs to the other population: it "does not exist" for this user. */
+    fun concert(id: Long, synthetic: Boolean = false): ConcertDto? = db.read { c ->
+        c.queryOne("$CONCERT_SELECT where id = ? and synthetic = ?", id, synthetic, map = ::toConcert)
     }
 
     fun available(concertId: Long): Int = db.read { c ->

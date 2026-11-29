@@ -70,7 +70,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(ticketlite_tickets_sold_total[$__range]))",
+          "expr": "sum(increase(ticketlite_tickets_sold_total{synthetic=\"false\"}[$__range]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -131,7 +131,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(ticketlite_order_requests_total[$__range]))",
+          "expr": "sum(increase(ticketlite_order_requests_total{synthetic=\"false\"}[$__range]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -192,7 +192,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(ticketlite_order_requests_total{result!=\"accepted\"}[$__range]))",
+          "expr": "sum(increase(ticketlite_order_requests_total{result!=\"accepted\",synthetic=\"false\"}[$__range]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -253,7 +253,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(ticketlite_orders_processed_total{status=\"FAILED\"}[$__range]))",
+          "expr": "sum(increase(ticketlite_orders_processed_total{status=\"FAILED\",synthetic=\"false\"}[$__range]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -436,7 +436,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (result) (rate(ticketlite_order_requests_total[1m]))",
+          "expr": "sum by (result) (rate(ticketlite_order_requests_total{synthetic=\"false\"}[1m]))",
           "legendFormat": "{{result}}",
           "refId": "A"
         }
@@ -559,7 +559,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (status) (rate(ticketlite_orders_processed_total[1m]))",
+          "expr": "sum by (status) (rate(ticketlite_orders_processed_total{synthetic=\"false\"}[1m]))",
           "legendFormat": "{{status}}",
           "refId": "A"
         }

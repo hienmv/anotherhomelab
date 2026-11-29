@@ -107,8 +107,10 @@ fun Application.apiModule(cfg: AppConfig, repo: Repo, gate: RedisGate) {
             get("/concerts") {
                 // Show what can still be reserved right now (the Redis gate) when known, plus how many
                 // tickets the logged-in user already holds so the UI can explain a disabled Buy button.
-                val held = call.sessions.get<UserSession>()?.let { repo.userHeldByConcert(it.userId) }
-                call.respond(repo.concerts().map { c ->
+                val s = call.sessions.get<UserSession>()
+                val held = s?.let { repo.userHeldByConcert(it.userId) }
+                // synthetic (load-test) users see only synthetic concerts, everyone else only real ones
+                call.respond(repo.concerts(synthetic = s != null && repo.isSynthetic(s.userId)).map { c ->
                     c.copy(available = gate.available(c.id) ?: c.available, userHeld = held?.let { it[c.id] ?: 0 })
                 })
             }
@@ -116,14 +118,16 @@ fun Application.apiModule(cfg: AppConfig, repo: Repo, gate: RedisGate) {
             post("/orders") {
                 val s = call.requireUser() ?: return@post
                 val req = call.receive<OrderRequest>()
-                val concert = repo.concert(req.concertId)
+                val synthetic = repo.isSynthetic(s.userId)
+                // a concert of the other population (real vs synthetic) does not exist for this user
+                val concert = repo.concert(req.concertId, synthetic)
                 if (concert == null) {
                     call.respond(HttpStatusCode.NotFound, ErrorDto("CONCERT_NOT_FOUND"))
                     return@post
                 }
                 val limit = maxPerUser(concert.hot)
                 if (req.quantity !in 1..limit) {
-                    Metrics.orderRequest("invalid")
+                    Metrics.orderRequest("invalid", synthetic)
                     call.respond(HttpStatusCode.BadRequest, ErrorDto("INVALID_QUANTITY", "1..$limit tickets"))
                     return@post
                 }
@@ -135,12 +139,12 @@ fun Application.apiModule(cfg: AppConfig, repo: Repo, gate: RedisGate) {
                 )
                 when (reservation) {
                     Reservation.LIMIT -> {
-                        Metrics.orderRequest("limit")
+                        Metrics.orderRequest("limit", synthetic)
                         call.respond(HttpStatusCode.Conflict, ErrorDto("LIMIT", "max $limit per person"))
                         return@post
                     }
                     Reservation.SOLD_OUT -> {
-                        Metrics.orderRequest("sold_out")
+                        Metrics.orderRequest("sold_out", synthetic)
                         call.respond(HttpStatusCode.Conflict, ErrorDto("SOLD_OUT"))
                         return@post
                     }
@@ -155,7 +159,7 @@ fun Application.apiModule(cfg: AppConfig, repo: Repo, gate: RedisGate) {
                     runCatching { repo.markFailed(id, "ENQUEUE_FAILED") }
                     throw e
                 }
-                Metrics.orderRequest("accepted")
+                Metrics.orderRequest("accepted", synthetic)
                 call.respond(HttpStatusCode.Accepted, repo.order(id, s.userId)!!)
             }
 
