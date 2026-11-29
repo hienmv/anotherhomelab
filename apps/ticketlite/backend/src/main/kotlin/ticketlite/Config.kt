@@ -15,6 +15,12 @@ data class AppConfig(
     val sessionSecret: ByteArray,
     val cookieSecure: Boolean,
     val workerDelayMs: Long,
+    /** Load-test users lt-0001 … lt-NNNN created at api start (0 = none). */
+    val loadtestUsers: Int = 0,
+    val loadtestPassword: String? = null,
+    /** Synthetic orders older than this are removed by the worker (docs/design/2026-11-29-load-testing.md). */
+    val syntheticRetentionMinutes: Long = 60,
+    val syntheticCleanupEverySeconds: Long = 900,
     /** Max wait for a database connection before a request fails with 503 (Hikari connectionTimeout). */
     val dbConnectTimeoutMs: Long = 5_000,
 ) {
@@ -37,6 +43,10 @@ data class AppConfig(
                 sessionSecret = secret,
                 cookieSecure = env["COOKIE_SECURE"]?.toBoolean() ?: false,
                 workerDelayMs = env["WORKER_DELAY_MS"]?.toLong() ?: 200,
+                loadtestUsers = env["LOADTEST_USERS"]?.toInt() ?: 0,
+                loadtestPassword = env["LOADTEST_PASSWORD"]?.takeIf { it.isNotBlank() },
+                syntheticRetentionMinutes = env["SYNTHETIC_RETENTION_MINUTES"]?.toLong() ?: 60,
+                syntheticCleanupEverySeconds = env["SYNTHETIC_CLEANUP_EVERY_SECONDS"]?.toLong() ?: 900,
                 dbConnectTimeoutMs = env["DB_CONNECT_TIMEOUT_MS"]?.toLong() ?: 5_000,
             )
         }

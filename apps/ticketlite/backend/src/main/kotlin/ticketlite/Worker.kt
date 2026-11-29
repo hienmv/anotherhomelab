@@ -33,6 +33,7 @@ private data class Outcome(
 class Worker(private val cfg: AppConfig, private val db: Db, private val gate: RedisGate) {
     private val running = AtomicBoolean(true)
     private val consumer = System.getenv("HOSTNAME") ?: "worker-${UUID.randomUUID()}"
+    private val retention = SyntheticRetention(db, gate, cfg.syntheticRetentionMinutes, cfg.syntheticCleanupEverySeconds * 1000)
 
     fun run() {
         Runtime.getRuntime().addShutdownHook(Thread { running.set(false) })
@@ -44,6 +45,7 @@ class Worker(private val cfg: AppConfig, private val db: Db, private val gate: R
         var lastClaim = 0L
         while (running.get()) {
             try {
+                retention.maybeRun() // synthetic (load-test) data retention, every 15 min
                 if (System.currentTimeMillis() - lastClaim > 30_000) {
                     reclaimStale()
                     lastClaim = System.currentTimeMillis()

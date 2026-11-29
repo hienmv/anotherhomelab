@@ -119,6 +119,8 @@ Versions in step: the wrapper, `gradle-daemon-jvm.properties` and the Dockerfile
 | `SESSION_SECRET` | api | random (hex; sessions reset on restart if unset) |
 | `COOKIE_SECURE` | api | `false` (`true` in k8s) |
 | `WORKER_DELAY_MS` | worker | `200` (simulated payment step) |
+| `LOADTEST_USERS` / `LOADTEST_PASSWORD` | api | `0` = none; else synthetic users `lt-0001`… for load tests ([design](../../docs/design/2026-11-29-load-testing.md)) |
+| `SYNTHETIC_RETENTION_MINUTES` / `SYNTHETIC_CLEANUP_EVERY_SECONDS` | worker | `60` / `900`: synthetic orders older than that are removed |
 | `DB_CONNECT_TIMEOUT_MS` | backend | `5000` (wait for a database connection; then 503) |
 | `API_UPSTREAM` | web | `http://api:8080` (nginx `/api` proxy, used by compose) |
 
@@ -157,7 +159,7 @@ dashboard **TicketLite** (`k8s/monitoring/dashboards/ticketlite.json`, loaded au
 
 | Metric | From | Meaning |
 |---|---|---|
-| `ticketlite_order_requests_total{result}` | api | accepted / sold_out / limit / invalid |
+| `ticketlite_order_requests_total{result,synthetic}` | api | accepted / sold_out / limit / invalid; `synthetic="true"` = load test |
 | `ticketlite_orders_processed_total{status,reason}` | worker | CONFIRMED / FAILED after the DB check |
 | `ticketlite_tickets_sold_total` | worker | confirmed tickets |
 | `ticketlite_order_process_seconds` | worker | histogram, time per order |

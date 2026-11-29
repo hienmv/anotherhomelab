@@ -13,7 +13,7 @@ import java.time.Duration
  * Business metrics, exposed at GET /metrics (Prometheus text format, scraped by VictoriaMetrics).
  * /metrics is not routed by the public Ingress (only /api and / are), so it stays in-cluster.
  *
- *   ticketlite_order_requests_total{result}       api: accepted | sold_out | limit | invalid
+ *   ticketlite_order_requests_total{result,synthetic} api: accepted | sold_out | limit | invalid; synthetic = load test
  *   ticketlite_orders_processed_total{status,reason} worker: CONFIRMED | FAILED (+ reason)
  *   ticketlite_tickets_sold_total                 worker: confirmed ticket count
  *   ticketlite_order_process_seconds              worker: time to confirm/fail one order
@@ -34,13 +34,14 @@ object Metrics {
         // Create every counter at 0 up front. A series that first appears with value N has no
         // "before" sample, so increase()/rate() treat its first N events as zero (seen 2026-11-09:
         // dashboard showed 8 accepted orders instead of 18).
-        listOf("accepted", "sold_out", "limit", "invalid").forEach {
-            registry.counter("ticketlite.order.requests", "result", it)
+        for (synthetic in listOf("false", "true")) listOf("accepted", "sold_out", "limit", "invalid").forEach {
+            registry.counter("ticketlite.order.requests", "result", it, "synthetic", synthetic)
         }
         listOf(OrderStatus.CONFIRMED to "none", OrderStatus.FAILED to "SOLD_OUT", OrderStatus.FAILED to "LIMIT").forEach { (status, reason) ->
             registry.counter("ticketlite.orders.processed", "status", status, "reason", reason)
         }
         registry.counter("ticketlite.tickets.sold")
+        registry.counter("ticketlite.synthetic.orders.deleted")
         listOf("postgres", "redis").forEach { registry.counter("ticketlite.dependency.unavailable", "dependency", it) }
     }
 
@@ -50,8 +51,10 @@ object Metrics {
         ProcessorMetrics().bindTo(registry)
     }
 
-    fun orderRequest(result: String) =
-        registry.counter("ticketlite.order.requests", "result", result).increment()
+    fun orderRequest(result: String, synthetic: Boolean = false) =
+        registry.counter("ticketlite.order.requests", "result", result, "synthetic", synthetic.toString()).increment()
+
+    fun syntheticCleanup(ordersDeleted: Int) = registry.counter("ticketlite.synthetic.orders.deleted").increment(ordersDeleted.toDouble())
 
     fun dependencyUnavailable(dependency: String) =
         registry.counter("ticketlite.dependency.unavailable", "dependency", dependency).increment()

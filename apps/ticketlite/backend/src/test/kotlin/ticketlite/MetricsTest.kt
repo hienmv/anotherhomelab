@@ -14,14 +14,17 @@ class MetricsTest {
 
         val text = Metrics.scrape()
         listOf(
-            """ticketlite_order_requests_total{result="accepted"}""",
+            // synthetic: load-test traffic (docs/design/2026-11-29-load-testing.md); dashboards sum or filter it
+            """ticketlite_order_requests_total{result="accepted",synthetic="false"}""",
+            """ticketlite_order_requests_total{result="accepted",synthetic="true"} 0.0""",
+            "ticketlite_synthetic_orders_deleted_total 0.0",
             """ticketlite_orders_processed_total{reason="none",status="CONFIRMED"}""",
             """ticketlite_orders_processed_total{reason="SOLD_OUT",status="FAILED"}""",
             "ticketlite_tickets_sold_total 2.0",
             "ticketlite_order_process_seconds_bucket",
             """ticketlite_inventory_available{concert="Test",hot="true"} 5.0""",
             // pre-registered at 0 even though no "limit" request happened in this test
-            """ticketlite_order_requests_total{result="limit"} 0.0""",
+            """ticketlite_order_requests_total{result="limit",synthetic="false"} 0.0""",
             """ticketlite_orders_processed_total{reason="LIMIT",status="FAILED"} 0.0""",
             """ticketlite_dependency_unavailable_total{dependency="redis"} 0.0""",
         ).forEach { assertTrue(it in text, "missing in /metrics: $it") }

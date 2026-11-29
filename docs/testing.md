@@ -40,6 +40,7 @@ Every Ansible run is also logged to `ansible/logs/ansible.log` (the file is git-
 | landing / notes checks | type check, unit tests, build, **no broken links** | `npm run check && npm test && npm run build && npm run check:links` in the Docker build | every push / PR touching the app | ✅ CI |
 | TicketLite end-to-end | real Postgres + Redis, order flow | docker compose by hand ([apps/ticketlite](../apps/ticketlite/README.md#tests)) | before risky backend changes | 🟡 |
 | TicketLite with Postgres down (e2e) | Postgres stopped: 503 + `Retry-After: 5` within ≤ 5 s through nginx (not a 30 s hang + 500), metric counted; Postgres back → 200 | docker compose by hand (2026-11-24; [design](design/2026-11-24-graceful-db-outage.md#test-plan)) | after changing error handling or the DB pool | ✅ manual |
+| Synthetic data (e2e) | real users see no synthetic concerts and the reverse; cross-purchase 404; synthetic purchases go through gate/queue/worker (limits work); retention deletes synthetic orders only, recomputes inventory, drops Redis keys, resets limits; once across 2 workers; metric label `synthetic` | docker compose by hand (2026-11-29; [design](design/2026-11-29-load-testing.md)) | after changing synthetic data / retention | ✅ manual |
 | TicketLite rush test | 30 parallel buys on 5 tickets: exactly 5 sold, per-user limit holds, nothing stuck | by hand ([apps/ticketlite](../apps/ticketlite/README.md)) | after queue/limit changes | 🟡 |
 
 A failing test fails the image build, so a broken image never reaches GHCR or the cluster.
