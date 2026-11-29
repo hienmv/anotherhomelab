@@ -160,8 +160,8 @@ dashboard **TicketLite** (`k8s/monitoring/dashboards/ticketlite.json`, loaded au
 | Metric | From | Meaning |
 |---|---|---|
 | `ticketlite_order_requests_total{result,synthetic}` | api | accepted / sold_out / limit / invalid; `synthetic="true"` = load test |
-| `ticketlite_orders_processed_total{status,reason}` | worker | CONFIRMED / FAILED after the DB check |
-| `ticketlite_tickets_sold_total` | worker | confirmed tickets |
+| `ticketlite_orders_processed_total{status,reason,synthetic}` | worker | CONFIRMED / FAILED after the DB check |
+| `ticketlite_tickets_sold_total{synthetic}` | worker | confirmed tickets (the dashboard shows `synthetic="false"`: real users) |
 | `ticketlite_order_process_seconds` | worker | histogram, time per order |
 | `ticketlite_dependency_unavailable_total{dependency}` | api | requests answered 503 because postgres / redis was briefly down |
 | `ticketlite_inventory_available{concert,hot}` | api | Redis gate per concert |

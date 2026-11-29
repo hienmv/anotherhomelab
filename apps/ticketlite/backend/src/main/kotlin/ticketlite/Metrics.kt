@@ -14,8 +14,8 @@ import java.time.Duration
  * /metrics is not routed by the public Ingress (only /api and / are), so it stays in-cluster.
  *
  *   ticketlite_order_requests_total{result,synthetic} api: accepted | sold_out | limit | invalid; synthetic = load test
- *   ticketlite_orders_processed_total{status,reason} worker: CONFIRMED | FAILED (+ reason)
- *   ticketlite_tickets_sold_total                 worker: confirmed ticket count
+ *   ticketlite_orders_processed_total{status,reason,synthetic} worker: CONFIRMED | FAILED (+ reason)
+ *   ticketlite_tickets_sold_total{synthetic}      worker: confirmed ticket count (synthetic = load test)
  *   ticketlite_order_process_seconds              worker: time to confirm/fail one order
  *   ticketlite_inventory_available{concert}       api: Redis gate per concert
  *   ticketlite_queue_lag / _pending               worker: stream backlog / unacked messages
@@ -37,10 +37,12 @@ object Metrics {
         for (synthetic in listOf("false", "true")) listOf("accepted", "sold_out", "limit", "invalid").forEach {
             registry.counter("ticketlite.order.requests", "result", it, "synthetic", synthetic)
         }
-        listOf(OrderStatus.CONFIRMED to "none", OrderStatus.FAILED to "SOLD_OUT", OrderStatus.FAILED to "LIMIT").forEach { (status, reason) ->
-            registry.counter("ticketlite.orders.processed", "status", status, "reason", reason)
+        for (synthetic in listOf("false", "true")) {
+            listOf(OrderStatus.CONFIRMED to "none", OrderStatus.FAILED to "SOLD_OUT", OrderStatus.FAILED to "LIMIT").forEach { (status, reason) ->
+                registry.counter("ticketlite.orders.processed", "status", status, "reason", reason, "synthetic", synthetic)
+            }
+            registry.counter("ticketlite.tickets.sold", "synthetic", synthetic)
         }
-        registry.counter("ticketlite.tickets.sold")
         registry.counter("ticketlite.synthetic.orders.deleted")
         listOf("postgres", "redis").forEach { registry.counter("ticketlite.dependency.unavailable", "dependency", it) }
     }
@@ -59,9 +61,10 @@ object Metrics {
     fun dependencyUnavailable(dependency: String) =
         registry.counter("ticketlite.dependency.unavailable", "dependency", dependency).increment()
 
-    fun orderProcessed(status: String, reason: String?, quantity: Int, durationNanos: Long) {
-        registry.counter("ticketlite.orders.processed", "status", status, "reason", reason ?: "none").increment()
-        if (status == OrderStatus.CONFIRMED) registry.counter("ticketlite.tickets.sold").increment(quantity.toDouble())
+    fun orderProcessed(status: String, reason: String?, quantity: Int, durationNanos: Long, synthetic: Boolean = false) {
+        val s = synthetic.toString()
+        registry.counter("ticketlite.orders.processed", "status", status, "reason", reason ?: "none", "synthetic", s).increment()
+        if (status == OrderStatus.CONFIRMED) registry.counter("ticketlite.tickets.sold", "synthetic", s).increment(quantity.toDouble())
         processTimer.record(Duration.ofNanos(durationNanos))
     }
 
