@@ -69,6 +69,12 @@ so the decision cannot be forgotten. Configured in `ansible/inventory.yml` (`acc
 | L2 | Browser tracing (OpenTelemetry JS) for TicketLite |
 | L3 | Archive hienmv.github.io once the notes site is confirmed (user) |
 
+## Next: testing under load
+
+| # | Stage | Gives | Needs |
+|---|---|---|---|
+| T1 | **Load testing** with k6: synthetic users and concerts (isolated, retention), an hourly baseline, on-demand stress / soak / failover-under-load runs, Grafana dashboard ([design](design/2026-11-29-load-testing.md)) | data-layer changes (D1, D2) measured before and after under real load; what users see during a failover with traffic | design review |
+
 ## Next: what users see during outages
 
 | # | Stage | Gives | Needs |
